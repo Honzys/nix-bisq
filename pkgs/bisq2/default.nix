@@ -12,7 +12,7 @@
 #   hash only if Bisq rotates that key.
 #
 # The nixpkgs `passthru.webcam-app` (a maintainer QR-scan test package) is dropped
-# here, along with its callPackage/socat/unzip inputs — we don't need it.
+# here, along with its callPackage/socat inputs — we don't need it.
 {
   stdenv,
   lib,
@@ -26,6 +26,7 @@
   writeShellScript,
   callPackage,
   zip,
+  unzip,
   gnupg,
   coreutils,
 
@@ -113,6 +114,7 @@ stdenv.mkDerivation (finalAttrs: {
     imagemagick
     makeBinaryWrapper
     zip
+    unzip
     gnupg
   ];
 
@@ -147,12 +149,16 @@ stdenv.mkDerivation (finalAttrs: {
   '';
 
   buildPhase = ''
-    # Replace the Tor binary embedded in tor.jar (which is in the zip archive tor.zip)
-    # with a static Tor (see ../tor-static.nix).
+    # Replace the Tor binary in tor.zip (inside tor-*.jar; tor.jar before 2.1.16)
+    # with a static Tor (see ../tor-static.nix). `zip` silently creates a missing
+    # jar, so fail loudly if upstream renames it again.
 
+    tor_jar_file=$(find ./opt/bisq2/lib/app -name "tor-[0-9]*.jar")
+    test -n "$tor_jar_file"
+    unzip -p $tor_jar_file tor.zip > tor.zip
     install -m 755 ${tor}/bin/tor ./tor
     zip tor.zip ./tor
-    zip opt/bisq2/lib/app/tor.jar tor.zip
+    zip $tor_jar_file tor.zip
   '';
 
   installPhase = ''
